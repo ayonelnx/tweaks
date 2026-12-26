@@ -16,10 +16,10 @@ endif
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = HyperLockClock
+TWEAK_NAME = TerminfoOS
 
-HyperLockClock_FILES = Tweak.x
-HyperLockClock_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
-HyperLockClock_FRAMEWORKS = UIKit Foundation
+TerminfoOS_FILES = Tweak.x
+TerminfoOS_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
+TerminfoOS_FRAMEWORKS = UIKit Foundation
 
 include $(THEOS_MAKE_PATH)/tweak.mk

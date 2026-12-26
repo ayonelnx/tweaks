@@ -21,11 +21,11 @@ CI собирает **оба варианта** каждого твика, и Si
 │   ├── build.sh                  # собирает все tweaks/*/
 │   └── make-repo.sh              # генерирует Packages*, Release, index.html, иконку
 └── tweaks/
-    └── HyperLockClock/           # по одной папке на твик
+    └── TerminfoOS/               # по одной папке на твик
         ├── Tweak.x
         ├── Makefile
         ├── control
-        └── HyperLockClock.plist
+        └── TerminfoOS.plist
 ```
 
 ## Локальная сборка
@@ -37,10 +37,10 @@ CI собирает **оба варианта** каждого твика, и Si
 ./scripts/build.sh
 
 # один твик, rootless (iOS 15+)
-make -C tweaks/HyperLockClock package FINALPACKAGE=1
+make -C tweaks/TerminfoOS package FINALPACKAGE=1
 
 # один твик, rootful (iOS 14+, включая iOS 15 rootful)
-make -C tweaks/HyperLockClock package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=
+make -C tweaks/TerminfoOS package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=
 
 # собрать APT-репозиторий локально из уже собранных .deb
 ./scripts/make-repo.sh debs repo

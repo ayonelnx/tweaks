@@ -1,0 +1,9 @@
+Package: com.ayonelnx.terminfoos
+Name: Terminfo OS
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Fastfetch-style lock screen widget: Apple logo, device, iOS version, memory, CPU cores, storage, battery and more.
+Maintainer: ayonelnx <aydevix@users.noreply.github.com>
+Author: ayonelnx
+Section: Tweaks
+Depends: firmware (>= 14.0)
