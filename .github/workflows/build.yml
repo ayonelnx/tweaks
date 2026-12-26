@@ -29,18 +29,33 @@ jobs:
 
       - name: Install system dependencies
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential fakeroot rsync curl perl zip git libxml2 libtinfo6 dpkg-dev bzip2
+            build-essential fakeroot rsync curl perl zip git xz-utils dpkg-dev bzip2
+          # clang требует libtinfo; имя пакета отличается между релизами Ubuntu
+          sudo apt-get install -y --no-install-recommends libtinfo6 \
+            || sudo apt-get install -y --no-install-recommends libtinfo6t64 \
+            || true
 
       - name: Install Theos (skipped when restored from cache)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           if [[ -x "$THEOS/toolchain/linux/iphone/bin/clang" ]] && ls "$THEOS/sdks/"*sdk* >/dev/null 2>&1; then
             echo "Theos restored from cache."
-          else
-            rm -rf "$THEOS"
-            bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+            exit 0
           fi
+          # Официальный install-theos не работает на новых Ubuntu (пакет libxml2
+          # больше не существует), поэтому ставим Theos теми же командами сами.
+          rm -rf "$THEOS"
+          git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          mkdir -p "$THEOS/toolchain"
+          curl -fsSL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz \
+            | tar -xJ -C "$THEOS/toolchain/"
+          "$THEOS/bin/install-sdk" latest
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
 
       - name: Build all tweaks
         run: ./scripts/build.sh
