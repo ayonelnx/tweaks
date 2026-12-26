@@ -52,9 +52,11 @@ make -C tweaks/HyperLockClock package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=
 1. ставит Theos (или восстанавливает из кэша: toolchain + SDK);
 2. собирает все твики в `.deb` — в обеих схемах (rootless + rootful);
 3. генерирует flat APT-репозиторий (`debs/`, `Packages`, `Packages.bz2`, `Packages.gz`);
-4. пушит его в `ayonelnx/ayonelnx.github.io` в папку `repo-sileo/` — оттуда он раздаётся как `https://ayone.is-a.dev/repo-sileo/`.
+4. складывает его в GitHub Release `apt` этого репозитория (артефакт `apt-repo.zip`).
 
-Публикация идёт по SSH **deploy key** (секрет `SITE_DEPLOY_KEY` в этом репо), который имеет запись только в `ayonelnx.github.io`. Прогон на `pull_request` только собирает, но не публикует.
+Дальше включается **отдельный репозиторий [`ayonelnx/repo-sileo`](https://github.com/ayonelnx/repo-sileo)**: его workflow раз в 5 минут забирает `apt-repo.zip` из релиза, коммитит содержимое в `main` и публикует через **GitHub Pages** (без CNAME, без секретов — только публичный релиз и собственный `GITHUB_TOKEN`). Оттуда раздаётся APT-репозиторий.
+
+Прогон на `pull_request` только собирает, но не публикует.
 
 ### Как добавить новый твик
 

@@ -68,11 +68,13 @@ jobs:
           path: debs/*.deb
           if-no-files-found: error
 
-  publish:
-    name: Publish to ayone.is-a.dev/repo-sileo
+  release:
+    name: Publish APT release
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download APT repository artifact
         uses: actions/download-artifact@v4
@@ -80,38 +82,15 @@ jobs:
           name: apt-repo
           path: repo
 
-      - name: Set up SSH deploy key
+      - name: Pack and upload release asset
         env:
-          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
-        run: |
-          if [[ -z "$SITE_DEPLOY_KEY" ]]; then
-            echo "::error::Secret SITE_DEPLOY_KEY is not set. Add it to the repository (Settings -> Secrets -> Actions)."
-            exit 1
-          fi
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SITE_DEPLOY_KEY" > ~/.ssh/site_deploy_key
-          chmod 600 ~/.ssh/site_deploy_key
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
-
-      - name: Push repo-sileo/ into ayonelnx.github.io
-        env:
-          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
-          GIT_SSH_COMMAND: ssh -i ~/.ssh/site_deploy_key -o IdentitiesOnly=yes
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git clone --depth 1 git@github.com:ayonelnx/ayonelnx.github.io.git site
-          rm -rf site/repo-sileo
-          mkdir -p site/repo-sileo
-          cp -a repo/. site/repo-sileo/
-          cd site
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A repo-sileo
-          if git diff --cached --quiet; then
-            echo "APT repository is up to date, nothing to publish."
-            exit 0
-          fi
-          git commit -m "repo: update APT packages (${GITHUB_REPOSITORY}@${GITHUB_SHA::7})"
-          git push origin HEAD:main \
-            || { git pull --rebase origin main && git push origin HEAD:main; }
-          echo "Published to https://ayone.is-a.dev/repo-sileo/"
+          (cd repo && zip -q -r -FS ../apt-repo.zip .)
+          gh release view apt -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create apt -R "$GITHUB_REPOSITORY" \
+                 --title "APT repo" \
+                 --notes "Автоматически собираемый APT-репозиторий. Раздаётся через ayonelnx/repo-sileo (GitHub Pages)."
+          gh release upload apt apt-repo.zip -R "$GITHUB_REPOSITORY" --clobber
+          echo "Release apt updated."
