@@ -521,7 +521,8 @@ static void HLApplyStyle(id dateView) {
 - (void)didMoveToWindow {
     %orig;
     HLApplyStyle(self);
-    if (self.window && ![objc_getAssociatedObject(self, kHLRefreshKey) boolValue]) {
+    UIView *view = (UIView *)self;
+    if (view.window && ![objc_getAssociatedObject(self, kHLRefreshKey) boolValue]) {
         objc_setAssociatedObject(self, kHLRefreshKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         HLScheduleRefresh(self);
     }
