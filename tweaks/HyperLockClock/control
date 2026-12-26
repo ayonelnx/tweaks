@@ -1,0 +1,9 @@
+Package: com.example.hyperlockclock
+Name: HyperLock Clock
+Version: 1.2.0
+Architecture: iphoneos-arm
+Description: HyperOS-style lock screen clock: big bold centered Avenir clock with the date underneath.
+Maintainer: Example <example@example.com>
+Author: Example <example@example.com>
+Section: Tweaks
+Depends: firmware (>= 14.0)

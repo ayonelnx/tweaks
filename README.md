@@ -21,12 +21,22 @@ CI собирает **оба варианта** каждого твика, и Si
 │   ├── build.sh                  # собирает все tweaks/*/
 │   └── make-repo.sh              # генерирует Packages*, Release, index.html, иконку
 └── tweaks/
-    └── TerminfoOS/               # по одной папке на твик
+    ├── HyperLockClock/           # часы: Avenir, жирные, по центру + дата
+    │   ├── Tweak.x
+    │   ├── Makefile
+    │   ├── control
+    │   └── HyperLockClock.plist
+    └── TerminfoOS/               # fastfetch-виджет (тёмный «терминал»)
         ├── Tweak.x
         ├── Makefile
         ├── control
         └── TerminfoOS.plist
 ```
+
+Оба твика живут на одном `SBFLockScreenDateView` и не мешают друг другу:
+system-метки нейтрализуются обоими, а свои label'ы помечены тегами ≥ 9000
+(часы — 9001/9002, терминал — 9100) и не прячутся. TerminfoOS размещает блок
+под датой часов, если HyperLockClock установлен.
 
 ## Локальная сборка
 

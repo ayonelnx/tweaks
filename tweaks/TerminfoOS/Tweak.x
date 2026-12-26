@@ -14,6 +14,26 @@
 static const void *kHLInfoLabelKey = &kHLInfoLabelKey;
 static const void *kHLSigKey = &kHLSigKey;
 static const void *kHLRefreshKey = &kHLRefreshKey;
+static const void *kHLBoundsKey = &kHLBoundsKey;
+
+// Теги >= kHLOwnedTag принадлежат расширениям и никогда не прячутся:
+// HyperLockClock: 9001 (часы), 9002 (дата); TerminfoOS: 9100 (терминал).
+static const NSInteger kHLOwnedTag = 9000;
+
+#pragma mark - Terminal label
+
+// UILabel с внутренними полями: тёмный фон-«терминал» обступает текст,
+// как рамка окна терминала.
+@interface HLTerminalLabel : UILabel
+@end
+
+@implementation HLTerminalLabel
+
+- (void)drawTextInRect:(CGRect)rect {
+    [super drawTextInRect:UIEdgeInsetsInsetRect(rect, UIEdgeInsetsMake(8, 10, 8, 10))];
+}
+
+@end
 
 #pragma mark - Helpers
 
@@ -239,35 +259,52 @@ static NSArray<NSString *> *HLLogoLines(void) {
 
 #pragma mark - Hiding system content
 
-// Detaches the stock clock/date containers so nothing of them can come back.
-static void HLRemoveSystemViews(id dateView) {
+// Контейнеры системных часов/даты прячем, но НЕ удаляем: рамки системных меток
+// нужны HyperLockClock (слот) и нам (исходная высота области даты).
+static void HLHideSystemContainers(id dateView) {
     NSArray<NSString *> *names = @[
         @"_timeView", @"timeView",
         @"_dateSubtitleView", @"dateSubtitleView",
-        @"_timeLabel", @"timeLabel",
     ];
     for (NSString *name in names) {
         id object = HLValue(dateView, name);
         if ([object isKindOfClass:[UIView class]]) {
             UIView *view = (UIView *)object;
-            view.hidden = YES;
-            view.alpha = 0.0;
-            [view removeFromSuperview];
+            if (!view.hidden) view.hidden = YES;
+            if (view.alpha != 0.0) view.alpha = 0.0;
         }
     }
 }
 
-// Belt and suspenders: hide every label the system drew (except ours).
-static void HLHideLabels(UIView *root, UILabel *keep) {
+// Полная нейтрализация системных подписей (часы, дата, будильник):
+// hidden + alpha 0 + пустой текст — даже если система покажет метку снова,
+// рисовать нечего. Теги >= kHLOwnedTag (часы HyperLockClock, наш блок)
+// принадлежат расширениям и остаются видимыми.
+static void HLNeutralizeSystemLabels(UIView *root) {
     for (UIView *subview in root.subviews) {
-        if (subview == keep) continue;
         if ([subview isKindOfClass:[UILabel class]]) {
             UILabel *label = (UILabel *)subview;
-            if (!label.hidden) label.hidden = YES;
-            if (label.alpha != 0.0) label.alpha = 0.0;
+            if (label.tag < kHLOwnedTag) {
+                if (!label.hidden) label.hidden = YES;
+                if (label.alpha != 0.0) label.alpha = 0.0;
+                if (label.text.length > 0) label.text = @"";
+            }
         }
-        HLHideLabels(subview, keep);
+        HLNeutralizeSystemLabels(subview);
     }
+}
+
+// Ищем метку с тегом (дату часов HyperLockClock, тег 9002) — под ней
+// размещаем свой терминальный блок.
+static UILabel *HLFindOwnedLabel(UIView *root, NSInteger tag) {
+    for (UIView *subview in root.subviews) {
+        if (subview.tag == tag && [subview isKindOfClass:[UILabel class]]) {
+            return (UILabel *)subview;
+        }
+        UILabel *found = HLFindOwnedLabel(subview, tag);
+        if (found) return found;
+    }
+    return nil;
 }
 
 #pragma mark - Text building
@@ -379,10 +416,16 @@ static void HLApplyStyle(id dateView) {
     CGPoint topLeft = [container convertPoint:CGPointZero fromView:view];
 
     if (!infoLabel) {
-        infoLabel = [[UILabel alloc] init];
+        infoLabel = [[HLTerminalLabel alloc] init];
+        infoLabel.tag = 9100;
         infoLabel.numberOfLines = 0;
         infoLabel.textAlignment = NSTextAlignmentLeft;
-        infoLabel.backgroundColor = UIColor.clearColor;
+        // Тёмный фон, как в терминале.
+        infoLabel.backgroundColor = [UIColor colorWithWhite:0.07 alpha:0.94];
+        infoLabel.layer.cornerRadius = 12.0;
+        infoLabel.layer.masksToBounds = YES;
+        infoLabel.layer.borderWidth = 1.0;
+        infoLabel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
         infoLabel.userInteractionEnabled = NO;
         [container addSubview:infoLabel];
         objc_setAssociatedObject(dateView, kHLInfoLabelKey, infoLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -390,9 +433,18 @@ static void HLApplyStyle(id dateView) {
         [container addSubview:infoLabel]; // move along with the date view
     }
 
-    // Remove/hide everything the system drew (clock, date, alarm).
-    HLRemoveSystemViews(dateView);
-    HLHideLabels(view, infoLabel);
+    // Запоминаем исходную высоту области даты ДО очистки системного текста
+    // (на случай, если метки схлопнутся под autolayout).
+    NSValue *boundsValue = objc_getAssociatedObject(dateView, kHLBoundsKey);
+    if (!boundsValue && CGRectGetHeight(view.bounds) > 1.0) {
+        boundsValue = [NSValue valueWithCGRect:view.bounds];
+        objc_setAssociatedObject(dateView, kHLBoundsKey, boundsValue, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    // Hide everything the system drew (clock, date, alarm) — без удаления,
+    // чтобы рамки остались для слота часов.
+    HLHideSystemContainers(dateView);
+    HLNeutralizeSystemLabels(view);
 
     // --- Content -------------------------------------------------------
     NSString *machine = HLMachine();
@@ -463,29 +515,45 @@ static void HLApplyStyle(id dateView) {
         maxChars = MAX(maxChars, logoColumn + keyWidth + values[i].length);
     }
 
-    CGFloat screenW = view.window ? CGRectGetWidth(view.window.bounds) : CGRectGetWidth(view.bounds);
-    CGFloat usable = screenW - 28.0;
+    // --- Якорь: под датой от часов HyperLockClock (тег 9002), если она
+    //     установлена, иначе под штатной областью даты --------------------
+    CGFloat anchorY;
+    UILabel *clockDate = HLFindOwnedLabel(view, 9002);
+    if (clockDate && clockDate.superview) {
+        CGRect clockDateFrame = [clockDate.superview convertRect:clockDate.frame toView:container];
+        anchorY = CGRectGetMaxY(clockDateFrame) + 10.0;
+    } else {
+        CGFloat dateViewHeight = boundsValue
+            ? CGRectGetHeight(boundsValue.CGRectValue)
+            : CGRectGetHeight(view.bounds);
+        anchorY = topLeft.y + dateViewHeight + 8.0;
+    }
 
-    CGFloat size = 12.0;
+    CGFloat screenW = view.window ? CGRectGetWidth(view.window.bounds) : CGRectGetWidth(view.bounds);
+    // Поля терминала (10 pt слева/справа) + отступы экрана.
+    CGFloat usable = screenW - 44.0;
+
+    CGFloat size = 11.0;
     UIFont *probe = HLMono(size, NO);
     CGFloat charW = [@"MMMMMMMMMM" sizeWithAttributes:@{NSFontAttributeName: probe}].width / 10.0;
-    CGFloat blockW = (CGFloat)maxChars * charW;
-    if (blockW > usable && blockW > 0) size *= (usable / blockW);
-    size = MAX(6.5, MIN(12.0, size));
+    CGFloat textW = (CGFloat)maxChars * charW;
+    if (textW > usable && textW > 0) size *= (usable / textW);
+    size = MAX(6.5, MIN(11.0, size));
 
     UIFont *font = HLMono(size, NO);
     if (view.window) {
         CGFloat bottomLimit = CGRectGetHeight(view.window.bounds) - 110.0; // quick action buttons
-        CGFloat available = bottomLimit - topLeft.y;
-        CGFloat needed = font.lineHeight * (CGFloat)lineCount;
+        CGFloat available = bottomLimit - anchorY;
+        CGFloat needed = font.lineHeight * (CGFloat)lineCount + 16.0; // + поля терминала
         if (available > 40.0 && needed > available) {
             size = MAX(6.0, size * (available / needed));
             font = HLMono(size, NO);
         }
     }
     charW = [@"MMMMMMMMMM" sizeWithAttributes:@{NSFontAttributeName: font}].width / 10.0;
-    blockW = (CGFloat)maxChars * charW;
-    CGFloat totalH = ceil(font.lineHeight * (CGFloat)lineCount);
+    textW = (CGFloat)maxChars * charW;
+    CGFloat blockW = textW + 20.0;                     // поля слева/справа
+    CGFloat totalH = ceil(font.lineHeight * (CGFloat)lineCount) + 16.0; // поля сверху/снизу
 
     // --- Rebuild text only when something changed ----------------------
     NSString *signature = [NSString stringWithFormat:@"%.1f|%@",
@@ -496,7 +564,7 @@ static void HLApplyStyle(id dateView) {
         objc_setAssociatedObject(dateView, kHLSigKey, signature, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    // --- Placement: block centered on the screen, top at the date view ---
+    // --- Placement: block centered on the screen, below the clock -------
     CGFloat midX;
     if (view.window) {
         CGPoint windowCenter = CGPointMake(CGRectGetMidX(view.window.bounds),
@@ -505,7 +573,7 @@ static void HLApplyStyle(id dateView) {
     } else {
         midX = CGRectGetMidX(container.bounds);
     }
-    infoLabel.frame = CGRectMake(midX - blockW / 2.0, topLeft.y, blockW + 8.0, totalH);
+    infoLabel.frame = CGRectMake(midX - blockW / 2.0, anchorY, blockW, totalH);
     infoLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleRightMargin;
 }
 
