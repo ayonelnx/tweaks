@@ -36,7 +36,7 @@ static NSDateFormatter *HLDateFormatter(void) {
     dispatch_once(&onceToken, ^{
         formatter = [[NSDateFormatter alloc] init];
         formatter.dateStyle = NSDateFormatterMediumStyle; // "26 Dec 2026"
-        formatter.timeStyle = NSDateFormatterNone;
+        formatter.timeStyle = NSDateFormatterNoStyle;
     });
     return formatter;
 }
@@ -96,7 +96,7 @@ static void HLApplyStyle(id dateView) {
                                 dateSize, UIFontWeightMedium));
     dateLabel.textColor = [UIColor whiteColor];
 
-    NSString *text = HLDateFormatter().stringFromDate([NSDate date]);
+    NSString *text = [HLDateFormatter() stringFromDate:[NSDate date]];
     if (![dateLabel.text isEqualToString:text]) dateLabel.text = text;
 
     // Position it directly below the clock (converted to our coordinate space).
