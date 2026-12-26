@@ -2,7 +2,8 @@
 #import <objc/runtime.h>
 #import <sys/sysctl.h>
 #import <sys/utsname.h>
-#import <sys/statfs.h>
+#import <sys/param.h>
+#import <sys/mount.h>
 #import <sys/time.h>
 #import <mach/mach.h>
 #import <time.h>
