@@ -32,6 +32,13 @@ rm -rf "$OUT"
 mkdir -p "$OUT/debs"
 cp -f "${debs[@]}" "$OUT/debs/"
 
+# Иконка источника: Sileo ищет RepoIcon.png / RepoIcon@2x.png (и CydiaIcon*).
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(dirname "$SCRIPT_DIR")"
+if compgen -G "$ROOT/assets/*.png" >/dev/null; then
+	cp -f "$ROOT/assets/"*.png "$OUT/"
+fi
+
 (
 	cd "$OUT"
 	dpkg-scanpackages -m debs /dev/null > Packages
@@ -42,15 +49,15 @@ cp -f "${debs[@]}" "$OUT/debs/"
 	# в нём Architectures (архитектуру устройства) и Components.
 	# Поле Origin Sileo использует как название репозитория.
 	{
-		echo "Origin: ayonelnx Tweaks"
-		echo "Label: ayonelnx Tweaks"
+		echo "Origin: Ayplane"
+		echo "Label: Ayplane"
 		echo "Version: 1.0"
 		echo "Suite: stable"
 		echo "Codename: stable"
 		echo "Date: $(date -Ru)"
 		echo "Architectures: iphoneos-arm iphoneos-arm64"
 		echo "Components: main"
-		echo "Description: APT repository of ayonelnx jailbreak tweaks"
+		echo "Description: Ayplane — APT repository of jailbreak tweaks"
 		echo "SHA256:"
 		for f in Packages Packages.bz2 Packages.gz; do
 			printf ' %s %s %s\n' \
@@ -65,18 +72,19 @@ cp -f "${debs[@]}" "$OUT/debs/"
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ayonelnx Tweaks</title>
+<title>Ayplane</title>
 <style>
   body { font-family: -apple-system, "Segoe UI", sans-serif; max-width: 40rem;
          margin: 3rem auto; padding: 0 1rem; color: #222; }
   code { background: #f2f2f2; padding: .25rem .5rem; border-radius: 6px;
          display: inline-block; margin: .4rem 0; font-size: 1.05rem; }
-  h1 { margin-bottom: .2rem; }
+  h1 { display: flex; align-items: center; gap: .6rem; margin-bottom: .2rem; }
+  h1 img { width: 44px; height: 44px; border-radius: 10px; }
   .sub { color: #777; margin-top: 0; }
 </style>
 </head>
 <body>
-<h1>ayonelnx Tweaks</h1>
+<h1><img src="RepoIcon@2x.png" alt=""> Ayplane</h1>
 <p class="sub">APT-репозиторий для Sileo / Zebra</p>
 <p>Источник для добавления в Sileo:</p>
 <code>https://ayone.is-a.dev/repo-sileo/</code>

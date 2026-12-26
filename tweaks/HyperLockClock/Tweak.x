@@ -73,6 +73,26 @@ static void HLApplyStyle(id dateView) {
         HLSetFont(timeLabel, HLFont(@[@"AvenirNext-Bold", @"Avenir-Heavy", @"AvenirNext-Heavy"],
                                     timeSize, UIFontWeightBold));
         timeLabel.textAlignment = NSTextAlignmentCenter;
+        // Система позиционирует метку под метрики своего шрифта, поэтому
+        // под Avenir часы уезжали вбок. Шаг 1: растягиваем метку на всю
+        // ширину родителя — текст центрируется внутри неё. Шаг 2: подвинуть
+        // метку так, чтобы её центр совпал с центром lock-screen view
+        // (родитель может быть смещён относительно view).
+        UIView *clockParent = timeLabel.superview;
+        if (clockParent) {
+            CGRect clockFrame = timeLabel.frame;
+            clockFrame.origin.x = 0;
+            clockFrame.size.width = CGRectGetWidth(clockParent.bounds);
+            timeLabel.frame = clockFrame;
+
+            CGPoint targetMid = [view convertPoint:CGPointMake(CGRectGetMidX(view.bounds), 0)
+                                            toView:clockParent];
+            CGFloat dx = targetMid.x - CGRectGetMidX(clockFrame);
+            if (fabs(dx) > 0.5) {
+                clockFrame.origin.x += dx;
+                timeLabel.frame = clockFrame;
+            }
+        }
     }
 
     // 2. Hide the stock date/alarm line, we draw our own HyperOS-style one.

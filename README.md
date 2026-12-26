@@ -9,16 +9,17 @@
 
 CI собирает **оба варианта** каждого твика, и Sileo сам отдаёт пользователю совместимый.
 
-> **Источник для Sileo:** `https://ayone.is-a.dev/repo-sileo/`
+> **Источник для Sileo:** **Ayplane** — `https://ayone.is-a.dev/repo-sileo/`
 
 ## Структура
 
 ```
 .
 ├── .github/workflows/build.yml   # CI: сборка Theos + публикация APT-репозитория
+├── assets/                       # иконка источника (RepoIcon.png / @2x.png)
 ├── scripts/
 │   ├── build.sh                  # собирает все tweaks/*/
-│   └── make-repo.sh              # генерирует Packages / Packages.bz2 / Packages.gz
+│   └── make-repo.sh              # генерирует Packages*, Release, index.html, иконку
 └── tweaks/
     └── HyperLockClock/           # по одной папке на твик
         ├── Tweak.x
@@ -51,7 +52,7 @@ make -C tweaks/HyperLockClock package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=
 
 1. ставит Theos (или восстанавливает из кэша: toolchain + SDK);
 2. собирает все твики в `.deb` — в обеих схемах (rootless + rootful);
-3. генерирует flat APT-репозиторий (`debs/`, `Packages`, `Packages.bz2`, `Packages.gz`);
+3. генерирует flat APT-репозиторий: `debs/`, `Packages`, `Packages.bz2`, `Packages.gz`, плюс `Release` (его Sileo запрашивает обязательно — там же `Origin: Ayplane`, имя источника в Sileo) и `index.html` с иконкой;
 4. складывает его в GitHub Release `apt` этого репозитория (артефакт `apt-repo.zip`).
 
 Дальше включается **отдельный репозиторий [`ayonelnx/repo-sileo`](https://github.com/ayonelnx/repo-sileo)**: его workflow раз в 5 минут забирает `apt-repo.zip` из релиза, коммитит содержимое в `main` и публикует через **GitHub Pages** (без CNAME, без секретов — только публичный релиз и собственный `GITHUB_TOKEN`). Оттуда раздаётся APT-репозиторий.
