@@ -1,0 +1,11 @@
+# Theos / build output
+.theos/
+obj/
+packages/
+*.deb
+debs/
+repo/
+
+# Editor / OS
+.DS_Store
+*.swp

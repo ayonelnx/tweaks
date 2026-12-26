@@ -1,0 +1,117 @@
+name: Build & publish APT repo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build tweaks
+    runs-on: ubuntu-latest
+    env:
+      THEOS: /home/runner/theos
+      CI: "true"
+      SHELL: /bin/bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Theos
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-v1
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential fakeroot rsync curl perl zip git libxml2 libtinfo6 dpkg-dev bzip2
+
+      - name: Install Theos (skipped when restored from cache)
+        run: |
+          if [[ -x "$THEOS/toolchain/linux/iphone/bin/clang" ]] && ls "$THEOS/sdks/"*sdk* >/dev/null 2>&1; then
+            echo "Theos restored from cache."
+          else
+            rm -rf "$THEOS"
+            bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          fi
+
+      - name: Build all tweaks
+        run: ./scripts/build.sh
+
+      - name: Collect .deb packages
+        run: |
+          mkdir -p debs
+          find tweaks -name '*.deb' -exec cp -f {} debs/ \;
+          ls -l debs
+
+      - name: Generate APT repository
+        run: ./scripts/make-repo.sh debs repo
+
+      - name: Upload APT repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apt-repo
+          path: repo/
+          if-no-files-found: error
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: debs
+          path: debs/*.deb
+          if-no-files-found: error
+
+  publish:
+    name: Publish to ayone.is-a.dev/repo-sileo
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APT repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: apt-repo
+          path: repo
+
+      - name: Set up SSH deploy key
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+        run: |
+          if [[ -z "$SITE_DEPLOY_KEY" ]]; then
+            echo "::error::Secret SITE_DEPLOY_KEY is not set. Add it to the repository (Settings -> Secrets -> Actions)."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SITE_DEPLOY_KEY" > ~/.ssh/site_deploy_key
+          chmod 600 ~/.ssh/site_deploy_key
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+
+      - name: Push repo-sileo/ into ayonelnx.github.io
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/site_deploy_key -o IdentitiesOnly=yes
+        run: |
+          set -euo pipefail
+          git clone --depth 1 git@github.com:ayonelnx/ayonelnx.github.io.git site
+          rm -rf site/repo-sileo
+          mkdir -p site/repo-sileo
+          cp -a repo/. site/repo-sileo/
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A repo-sileo
+          if git diff --cached --quiet; then
+            echo "APT repository is up to date, nothing to publish."
+            exit 0
+          fi
+          git commit -m "repo: update APT packages (${GITHUB_REPOSITORY}@${GITHUB_SHA::7})"
+          git push origin HEAD:main \
+            || { git pull --rebase origin main && git push origin HEAD:main; }
+          echo "Published to https://ayone.is-a.dev/repo-sileo/"

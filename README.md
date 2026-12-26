@@ -1,0 +1,70 @@
+# ayonelnx/tweaks
+
+Все мои твики для jailbreak в одном репозитории + автоматический APT-репозиторий для Sileo.
+
+Поддержка iOS:
+
+- **rootless** (`iphoneos-arm64`) — iOS 15+: Dopamine, palera1n rootless;
+- **rootful** (`iphoneos-arm`) — iOS 14+: palera1n rootful (iOS 15), checkra1n, unc0ver.
+
+CI собирает **оба варианта** каждого твика, и Sileo сам отдаёт пользователю совместимый.
+
+> **Источник для Sileo:** `https://ayone.is-a.dev/repo-sileo/`
+
+## Структура
+
+```
+.
+├── .github/workflows/build.yml   # CI: сборка Theos + публикация APT-репозитория
+├── scripts/
+│   ├── build.sh                  # собирает все tweaks/*/
+│   └── make-repo.sh              # генерирует Packages / Packages.bz2 / Packages.gz
+└── tweaks/
+    └── HyperLockClock/           # по одной папке на твик
+        ├── Tweak.x
+        ├── Makefile
+        ├── control
+        └── HyperLockClock.plist
+```
+
+## Локальная сборка
+
+Нужен [Theos](https://theos.dev/docs/Installation-Linux).
+
+```sh
+# все твики, обе схемы сразу (rootless + rootful)
+./scripts/build.sh
+
+# один твик, rootless (iOS 15+)
+make -C tweaks/HyperLockClock package FINALPACKAGE=1
+
+# один твик, rootful (iOS 14+, включая iOS 15 rootful)
+make -C tweaks/HyperLockClock package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=
+
+# собрать APT-репозиторий локально из уже собранных .deb
+./scripts/make-repo.sh debs repo
+```
+
+## CI и публикация
+
+Каждый push в `main` запускает workflow `build.yml`:
+
+1. ставит Theos (или восстанавливает из кэша: toolchain + SDK);
+2. собирает все твики в `.deb` — в обеих схемах (rootless + rootful);
+3. генерирует flat APT-репозиторий (`debs/`, `Packages`, `Packages.bz2`, `Packages.gz`);
+4. пушит его в `ayonelnx/ayonelnx.github.io` в папку `repo-sileo/` — оттуда он раздаётся как `https://ayone.is-a.dev/repo-sileo/`.
+
+Публикация идёт по SSH **deploy key** (секрет `SITE_DEPLOY_KEY` в этом репо), который имеет запись только в `ayonelnx.github.io`. Прогон на `pull_request` только собирает, но не публикует.
+
+### Как добавить новый твик
+
+1. Создай папку `tweaks/<ИмяТвика>/` с `Makefile`, `control`, `Tweak.x` и `<ИмяТвика>.plist`.
+2. Задеплой изменения в `main` — CI соберёт твик и выложит его в APT-репозиторий.
+3. При изменении твика поднимай `Version` в `control`, иначе Sileo не увидит обновление.
+
+## Заметки
+
+- `ARCHS = arm64`: Linux-тулчейн не умеет новый arm64e ABI (iOS 14+), а собирать arm64e «со старым ABI» для релиза нельзя. arm64-бинарь при этом грузится в arm64e-процессах (SpringBoard и т.д.) без проблем. Нужен arm64e — собирай на macOS или конвертируй через [allemande](https://github.com/p0358/allemande).
+- В `control` архитектура указывается как `iphoneos-arm` (rootful): для rootless-сборки Theos сам принудительно подставляет `iphoneos-arm64`. Оба `.deb` лежат в репозитории под одним именем пакета — менеджер пакетов показывает только совместимый.
+- Каждый `.deb` и весь сгенерированный репозиторий сохраняются как артефакты GitHub Actions (Actions → последний прогон → Artifacts).
+- Первый прогон долгий (скачивается toolchain + SDK), дальше Theos берётся из кэша.
